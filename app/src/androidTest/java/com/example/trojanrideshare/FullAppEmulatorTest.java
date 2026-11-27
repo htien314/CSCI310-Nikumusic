@@ -210,6 +210,122 @@ public class FullAppEmulatorTest {
         checkpoint("BB25 passed");
     }
 
+    @Test public void monthlyCsvExportsCurrentPreviousAndEmptyMonths() throws Exception {
+        openCostFixture("bb25");
+        tap(R.id.view_payments_button); tap(R.id.buttonMonthlySummary);
+        waitText(equalTo("My share: $15.00"));
+        java.time.YearMonth month = java.time.YearMonth.now(com.example.trojanrideshare.util.Constants.DISPLAY_ZONE);
+        // First export uses the real Android document picker and Downloads provider.
+        String name = "TrojanRideShare-test-" + System.nanoTime() + ".csv";
+        tap(R.id.buttonExportMonthlyCsv);
+        nativePickerSave(name);
+        waitText(equalTo("CSV saved for " + month + "."));
+        String first = shellOutput("cat /sdcard/Download/" + name);
+        assertTrue(first.contains("Device test costs this month first"));
+        assertFalse(first.contains("Device test costs last month"));
+        assertTrue(first.endsWith("Totals,,,,,22.00,15.00,0.00,15.00,\r\n"));
+        shellOutput("rm /sdcard/Download/" + name);
+
+        tap(R.id.buttonPreviousMonth); waitText(equalTo("My share: $7.00"));
+        String previous = exportToTestFile(month.minusMonths(1));
+        assertTrue(previous.contains("Device test costs last month"));
+        assertTrue(previous.endsWith("Totals,,,,,9.00,7.00,0.00,7.00,\r\n"));
+        tap(R.id.buttonNextMonth); tap(R.id.buttonNextMonth);
+        waitText(equalTo("Completed rides: 0"));
+        String empty = exportToTestFile(month.plusMonths(1));
+        assertEquals(2, empty.split("\r\n").length);
+        assertTrue(empty.endsWith("Totals,,,,,0.00,0.00,0.00,0.00,\r\n"));
+        checkpoint("Monthly CSV export passed");
+    }
+
+    @Test public void monthlyCsvCancellationAndSaveFailureAllowRetry() throws Exception {
+        openCostFixture("bb25"); tap(R.id.view_payments_button); tap(R.id.buttonMonthlySummary);
+        waitText(equalTo("My share: $15.00"));
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        android.content.IntentFilter filter = csvIntentFilter();
+        android.app.Instrumentation.ActivityMonitor cancelled = instrumentation.addMonitor(filter,
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null), true);
+        try { tap(R.id.buttonExportMonthlyCsv); waitEnabled(R.id.buttonExportMonthlyCsv); }
+        finally { instrumentation.removeMonitor(cancelled); }
+        assertEquals(1, cancelled.getHits());
+        android.app.Instrumentation.ActivityMonitor failed = instrumentation.addMonitor(filter,
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                        new Intent().setData(android.net.Uri.parse("content://missing.test.provider/export.csv"))), true);
+        try {
+            tap(R.id.buttonExportMonthlyCsv);
+            waitText(equalTo("Could not save CSV. Please try again."));
+        } finally { instrumentation.removeMonitor(failed); }
+        waitEnabled(R.id.buttonExportMonthlyCsv);
+        assertTrue(exportToTestFile(java.time.YearMonth.now(
+                com.example.trojanrideshare.util.Constants.DISPLAY_ZONE)).contains("15.00"));
+        checkpoint("Monthly CSV retry passed");
+    }
+
+    private String exportToTestFile(java.time.YearMonth month) throws Exception {
+        java.io.File file = java.io.File.createTempFile("monthly-export-", ".csv",
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        android.app.Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(csvIntentFilter(),
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                        new Intent().setData(android.net.Uri.fromFile(file))), true);
+        try {
+            tap(R.id.buttonExportMonthlyCsv);
+            waitText(equalTo("CSV saved for " + month + "."));
+            assertEquals(1, monitor.getHits());
+            return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        } finally { instrumentation.removeMonitor(monitor); file.delete(); }
+    }
+
+    private android.content.IntentFilter csvIntentFilter() throws Exception {
+        android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE); filter.addDataType("text/csv"); return filter;
+    }
+
+    private void nativePickerSave(String name) throws Exception {
+        waitFor(() -> {
+            android.view.accessibility.AccessibilityNodeInfo root =
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+            android.view.accessibility.AccessibilityNodeInfo field = editableNode(root);
+            assertNotNull("Expected the system file-name field", field);
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name);
+            assertTrue(field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        });
+        waitFor(() -> {
+            android.view.accessibility.AccessibilityNodeInfo root =
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+            assertNotNull(root);
+            boolean clicked = false;
+            for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText("Save")) {
+                if (node.isEnabled() && node.isClickable() && "Save".equalsIgnoreCase(String.valueOf(node.getText()))) {
+                    clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); break;
+                }
+            }
+            assertTrue("Expected the system Save action", clicked);
+        });
+    }
+
+    private android.view.accessibility.AccessibilityNodeInfo editableNode(android.view.accessibility.AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        if (node.isEditable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            android.view.accessibility.AccessibilityNodeInfo found = editableNode(node.getChild(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private String shellOutput(String command) throws Exception {
+        try (android.os.ParcelFileDescriptor descriptor = InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation().executeShellCommand(command);
+             java.io.InputStream input = new java.io.FileInputStream(descriptor.getFileDescriptor());
+             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096]; int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
     private void openCostFixture(String scenario) throws Exception {
         Assume.assumeTrue("Requires the local Firebase device test project", BuildConfig.DEBUG
                 && BuildConfig.USE_FIREBASE_EMULATOR

@@ -1,6 +1,8 @@
 package com.example.trojanrideshare.ui.ride;
 
 import android.os.Bundle;
+import android.net.Uri;
+import android.content.ContentResolver;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -8,12 +10,16 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.trojanrideshare.R;
 import com.example.trojanrideshare.data.FirestoreMonthlySummaryRepository;
 import com.example.trojanrideshare.model.MonthlySummary;
 import com.example.trojanrideshare.model.Ride;
 import com.example.trojanrideshare.service.MonthlySummaryService;
+import com.example.trojanrideshare.service.MonthlyExpenseCsv;
 import com.example.trojanrideshare.util.Callback;
 import com.example.trojanrideshare.util.Constants;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -44,6 +50,16 @@ public class MonthlySummaryFragment extends Fragment {
     private TextView unpaidText;
     private TextView statusText;
     private TextView errorText;
+    private TextView exportStatusText;
+    private Button exportButton;
+    private Button previousButton;
+    private Button nextButton;
+    private MonthlyExpenseExportViewModel export;
+    private String loadedUser;
+    private YearMonth loadedMonth;
+
+    private final ActivityResultLauncher<String> createCsv = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("text/csv"), this::saveCsv);
 
     private int requestVersion;
 
@@ -66,9 +82,23 @@ public class MonthlySummaryFragment extends Fragment {
         unpaidText = view.findViewById(R.id.textUnpaidAmount);
         statusText = view.findViewById(R.id.textMonthlyStatus);
         errorText = view.findViewById(R.id.textMonthlyError);
+        exportButton = view.findViewById(R.id.buttonExportMonthlyCsv);
+        exportStatusText = view.findViewById(R.id.textMonthlyExportStatus);
 
         Button previous = view.findViewById(R.id.buttonPreviousMonth);
         Button next = view.findViewById(R.id.buttonNextMonth);
+        previousButton = previous;
+        nextButton = next;
+        export = new ViewModelProvider(this).get(MonthlyExpenseExportViewModel.class);
+        export.status().observe(getViewLifecycleOwner(), status -> {
+            if (status.message == 0) {
+                exportStatusText.setText("");
+            } else {
+                exportStatusText.setText(status.month == null ? getString(status.message)
+                        : getString(status.message, status.month));
+            }
+            updateExportControls();
+        });
 
         repository = new FirestoreMonthlySummaryRepository(
                 FirebaseFirestore.getInstance());
@@ -95,6 +125,18 @@ public class MonthlySummaryFragment extends Fragment {
             loadSummary();
         });
 
+        exportButton.setOnClickListener(v -> {
+            if (loadedMonth == null || !loadedMonth.equals(selectedMonth)
+                    || loadedUser == null || !loadedUser.equals(CurrentUser.id())) return;
+            if (export.begin(loadedUser, loadedMonth)) {
+                try {
+                    createCsv.launch(MonthlyExpenseCsv.fileName(loadedMonth));
+                } catch (RuntimeException error) {
+                    export.fail(export.request());
+                }
+            }
+        });
+
     }
 
     @Override public void onResume() {
@@ -105,6 +147,9 @@ public class MonthlySummaryFragment extends Fragment {
     // Fetch rides for the selected month.
     private void loadSummary() {
         int currentRequest = ++requestVersion;
+        loadedUser = null;
+        loadedMonth = null;
+        updateExportControls();
 
         rideCountText.setText("Completed rides: —");
         organizedText.setText("Rides organized: —");
@@ -142,6 +187,9 @@ public class MonthlySummaryFragment extends Fragment {
                                 rides, userId, requestedMonth);
 
                         showSummary(result);
+                        loadedUser = userId;
+                        loadedMonth = requestedMonth;
+                        updateExportControls();
                     }
 
                     @Override
@@ -192,6 +240,38 @@ public class MonthlySummaryFragment extends Fragment {
         errorText.setText(message);
         errorText.setVisibility(View.VISIBLE);
         statusText.setText("Unable to load monthly summary.");
+        loadedUser = null;
+        loadedMonth = null;
+        updateExportControls();
+    }
+
+    private void updateExportControls() {
+        if (exportButton == null || export == null) return;
+        boolean busy = export.isBusy();
+        exportButton.setEnabled(!busy && loadedMonth != null && loadedMonth.equals(selectedMonth)
+                && loadedUser != null && loadedUser.equals(CurrentUser.id()));
+        previousButton.setEnabled(!busy);
+        nextButton.setEnabled(!busy);
+    }
+
+    private void saveCsv(Uri uri) {
+        MonthlyExpenseExportViewModel operation = export;
+        if (operation == null) return;
+        if (uri == null) { operation.cancel(); return; }
+        String request = operation.request();
+        String user = operation.user();
+        if (request == null || user == null || !user.equals(CurrentUser.id())) {
+            operation.fail(request);
+            return;
+        }
+        ContentResolver resolver = requireContext().getApplicationContext().getContentResolver();
+        operation.loading();
+        repository.getRidesForUser(user, new Callback<List<Ride>>() {
+            @Override public void onSuccess(List<Ride> rides) {
+                operation.save(request, rides, uri, resolver, CurrentUser::id);
+            }
+            @Override public void onError(Exception error) { operation.fail(request); }
+        });
     }
 
     private String dollars(long cents) {
@@ -222,6 +302,12 @@ public class MonthlySummaryFragment extends Fragment {
         unpaidText = null;
         statusText = null;
         errorText = null;
+        exportButton = null;
+        exportStatusText = null;
+        previousButton = null;
+        nextButton = null;
+        loadedUser = null;
+        loadedMonth = null;
 
         super.onDestroyView();
     }

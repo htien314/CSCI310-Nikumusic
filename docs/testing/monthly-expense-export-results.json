@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-27",
+  "baseCommit": "ea37bf2",
+  "jvm": {
+    "tests": 278,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "monthlyExportDeviceChecks": {
+    "passed": 5,
+    "failed": 0,
+    "device": "Pixel 4, Android 13, API 33",
+    "nativeSavePickerAndDownloadsVerified": true
+  },
+  "build": {
+    "debugApk": "passed",
+    "androidTestApk": "passed",
+    "lint": "passed with warnings"
+  },
+  "backend": "local demo-trojan-device only"
+}

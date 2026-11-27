@@ -17,6 +17,8 @@
             <TextView android:id="@+id/textPaidAmount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Paid: —" android:textColor="@color/app_success" android:textSize="17sp" />
             <TextView android:id="@+id/textUnpaidAmount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Outstanding: —" android:textColor="@color/app_error" android:textSize="17sp" />
         </LinearLayout>
+        <Button android:id="@+id/buttonExportMonthlyCsv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/monthly_export_csv" android:enabled="false" />
+        <TextView android:id="@+id/textMonthlyExportStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/app_muted" android:accessibilityLiveRegion="polite" />
         <TextView android:id="@+id/textMonthlyStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Loading your monthly summary..." android:textColor="@color/app_muted" android:textSize="15sp" />
         <TextView android:id="@+id/textMonthlyError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/app_error" android:visibility="gone" />
     </LinearLayout>

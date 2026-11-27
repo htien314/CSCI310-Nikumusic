@@ -7,6 +7,7 @@ import com.example.trojanrideshare.model.Ride;
 import com.example.trojanrideshare.util.Constants;
 
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -18,12 +19,6 @@ public final class MonthlySummaryService {
             String userId,
             YearMonth month) {
 
-        if (rides == null || userId == null
-                || userId.trim().isEmpty() || month == null) {
-            throw new IllegalArgumentException(
-                    "Rides, user, and month are required.");
-        }
-
         int rideCount = 0;
         int organizedCount = 0;
         int joinedCount = 0;
@@ -33,6 +28,37 @@ public final class MonthlySummaryService {
         long paid = 0;
         long unpaid = 0;
 
+        for (Ride ride : completedRidesForMonth(rides, userId, month)) {
+
+            CostShare mine = ride.getCostShares().get(userId);
+            rideCount++;
+
+            if (ride.isOrganizer(userId)) {
+                organizedCount++;
+            } else {
+                joinedCount++;
+            }
+
+            totalCost += ride.getActualCostCents();
+            myShare += mine.getAmountCents();
+
+            if (mine.isPaid()) {
+                paid += mine.getAmountCents();
+            } else {
+                unpaid += mine.getAmountCents();
+            }
+        }
+
+        return new MonthlySummary(
+                rideCount, organizedCount, joinedCount, totalCost, myShare, paid, unpaid);
+    }
+
+    /** The summary and CSV use the same scheduled-month and membership rules. */
+    public List<Ride> completedRidesForMonth(List<Ride> rides, String userId, YearMonth month) {
+        if (rides == null || userId == null || userId.trim().isEmpty() || month == null) {
+            throw new IllegalArgumentException("Rides, user, and month are required.");
+        }
+        List<Ride> result = new ArrayList<>();
         for (Ride ride : rides) {
 
             // Only include completed rides with saved cost information.
@@ -61,31 +87,8 @@ public final class MonthlySummaryService {
                 continue;
             }
 
-            rideCount++;
-
-            if (ride.isOrganizer(userId)) {
-                organizedCount++;
-            } else {
-                joinedCount++;
-            }
-
-            totalCost += ride.getActualCostCents();
-            myShare += mine.getAmountCents();
-
-            if (mine.isPaid()) {
-                paid += mine.getAmountCents();
-            } else {
-                unpaid += mine.getAmountCents();
-            }
+            result.add(ride);
         }
-
-        return new MonthlySummary(
-                rideCount,
-                organizedCount,
-                joinedCount,
-                totalCost,
-                myShare,
-                paid,
-                unpaid);
+        return result;
     }
 }

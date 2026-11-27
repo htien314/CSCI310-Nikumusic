@@ -1,8 +1,8 @@
 # TrojanRideShare
 
-**CSCI 310 Project 2.4 · Team 03 (Nikumusic)**
+**CSCI 310 Projects 2.4 and 2.5 · Team 03 (Nikumusic)**
 
-Updated November 18, 2026 against merged `main` at `f1f61ff`.
+Updated November 27, 2026. The monthly expense export builds on `main` at `ea37bf2`.
 
 TrojanRideShare is an Android app that helps USC students share rides with other students going the same way. Students can:
 
@@ -14,6 +14,28 @@ TrojanRideShare is an Android app that helps USC students share rides with other
 - review their ride history and monthly spending
 
 The app only coordinates rides. It does not book Uber or Lyft trips or move any money.
+
+## Project 2.5 improvement — monthly expense CSV
+
+Monthly Summary now has an **Export CSV** button. Select a month, tap the button, choose a filename and location in Android’s save dialog, and tap Save. The file contains the signed-in student’s completed rides for that month, including scheduled departure time, title, route, organizer/participant role, actual ride cost, assigned share, paid and outstanding amounts, and payment status. A totals row matches the same monthly calculation used by the summary.
+
+The export uses the scheduled departure month in Los Angeles, including when a ride was delayed or completed later. Empty months export column headings and zero totals. Only the current student’s shares are exported; other students’ payment details and account identifiers are not included. The file uses UTF-8 CSV, exact integer-cent amounts, and escaped text. No new database collections, rules or storage permission are required.
+
+The selected account and month remain fixed while choosing the save destination. Cancelling leaves the screen usable; a failed save can be retried. On returning from the picker, the app reads the latest authorized ride data for that month. If the account changed, the export is refused. Saving runs off the UI thread.
+
+Focused unit tests:
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*MonthlyExpenseCsvTest'
+```
+
+Local Android checks (requires a running emulator and the functions dependencies below):
+
+```sh
+TROJAN_DEVICE_SUITE=monthly-export TROJAN_TEST_LOCATIONS=fixture npm --prefix functions run test:device
+```
+
+That focused runner covers the native Save dialog, CSV contents for current/previous/empty months, cancellation, save-error retry, restored picker state and account-change protection. See [the export implementation and verification notes](docs/monthly-expense-export.md).
 
 **Contents**
 
@@ -207,7 +229,7 @@ npm ci --prefix functions
 
 ### 7.2 White-box tests (JUnit)
 
-The full merged suite contains 267 local unit tests, including WB01–WB25. No Android or Firebase emulator is needed. Node dependencies are not required for this JUnit command.
+The full suite now contains 278 local unit tests, including WB01–WB25 and 11 expense-export tests. No Android or Firebase emulator is needed. Node dependencies are not required for this JUnit command.
 
 ```bash
 ./gradlew :app:testDebugUnitTest

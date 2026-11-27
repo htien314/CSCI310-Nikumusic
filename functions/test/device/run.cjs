@@ -9,6 +9,7 @@ const {seedCostPaymentFixture}=require('./cost-payment-fixtures.cjs');
 if(!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.GCLOUD_PROJECT!=='demo-trojan-device') throw new Error('Run only through the demo-trojan-device Firebase emulators.');
 const app=initializeApp({projectId:'demo-trojan-device'}),db=getFirestore();
 const costPaymentsOnly = process.env.TROJAN_DEVICE_SUITE === 'cost-payments';
+const monthlyExportOnly = process.env.TROJAN_DEVICE_SUITE === 'monthly-export';
 const costPaymentTests = [
   ['bb21_completesFortyDollarRideWithFourEqualShares', 'BB21 passed'],
   ['bb22_displaysRemainderOnFirstRidersShare', 'BB22 passed'],
@@ -28,7 +29,7 @@ const server=http.createServer(async(req,res)=>{
   let body='';for await(const part of req){body+=part;if(body.length>(req.url==='/search-fixture'?16384:4096))throw new Error('Request too large');}
   const data = JSON.parse(body);
   if (req.url === '/cost-payment-fixture') {
-   if (!costPaymentsOnly || !/^bb2[1-5]$/.test(data.scenario)) throw new Error('Invalid cost fixture request');
+   if ((!costPaymentsOnly && !monthlyExportOnly) || !/^bb2[1-5]$/.test(data.scenario)) throw new Error('Invalid cost fixture request');
    const fixture = await seedCostPaymentFixture(app, db, data.scenario);
    res.writeHead(200, {'Content-Type': 'application/json'}).end(JSON.stringify(fixture));
    return;
@@ -89,6 +90,15 @@ async function searchFixture({action,rides}){
   finally {clearTimeout(timer);}
   if(code!==0 || !/OK \(1 test\)/.test(output) || (checkpoint && !output.includes(checkpoint)))throw new Error(`Android workflow phase did not pass: ${method}`);
  }
+ if (monthlyExportOnly) {
+  await instrument('monthlyCsvExportsCurrentPreviousAndEmptyMonths', 'Monthly CSV export passed');
+  await instrument('monthlyCsvCancellationAndSaveFailureAllowRetry', 'Monthly CSV retry passed');
+  for (const method of ['filePickerRequestRestoresMonthAndUserAndCanBeCancelled',
+    'processRestartDuringWriteAllowsANewExport', 'accountChangePreventsWritingAndReturnsToRetryState'])
+   await instrument(method, null, 'MonthlyExpenseExportStateTest');
+  console.log('All five monthly CSV export device checks passed.');
+  return;
+ }
  if (costPaymentsOnly) {
   for (const [method, checkpoint] of costPaymentTests) {
    await instrument(method, checkpoint);
@@ -117,5 +127,5 @@ async function searchFixture({action,rides}){
  console.log('Full Android form/navigation workflow passed against demo emulators. Location mode: '+(process.env.TROJAN_TEST_LOCATIONS || 'real')+'.');
 })().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
  server.close();await deleteApp(app);
- if (!costPaymentsOnly) spawnSync(adb,['-s',device,'shell','am','start','-n','com.example.trojanrideshare/.MainActivity'],{stdio:'ignore'});
+ if (!costPaymentsOnly && !monthlyExportOnly) spawnSync(adb,['-s',device,'shell','am','start','-n','com.example.trojanrideshare/.MainActivity'],{stdio:'ignore'});
 });

@@ -1,0 +1,7 @@
+<resources>
+    <string name="monthly_export_csv">Export CSV</string>
+    <string name="monthly_export_saving">Saving CSV…</string>
+    <string name="monthly_export_saved">CSV saved for %1$s.</string>
+    <string name="monthly_export_failed">Could not save CSV. Please try again.</string>
+    <string name="monthly_export_interrupted">Export was interrupted. Please try again.</string>
+</resources>

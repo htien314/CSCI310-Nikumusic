@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const {prepare,repo}=require('./prepare.cjs');
 const build=prepare();
-const costPaymentsOnly = process.env.TROJAN_DEVICE_SUITE === 'cost-payments';
+const costPaymentsOnly = ['cost-payments', 'monthly-export'].includes(process.env.TROJAN_DEVICE_SUITE);
 const snapshot = path.join(repo, '.firebase', `device-demo-${Date.now()}`);
 const args = ['emulators:exec', '--project', 'demo-trojan-device', '--only', 'auth,firestore,functions'];
 if (!costPaymentsOnly) {
