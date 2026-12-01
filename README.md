@@ -1,8 +1,8 @@
 # TrojanRideShare
 
-**CSCI 310 Project 2.4 · Team 03 (Nikumusic)**
+**CSCI 310 Projects 2.4 / 2.5 · Team 03 (Nikumusic)**
 
-Updated November 18, 2026 against merged `main` at `f1f61ff`.
+Project 2.4 baseline: November 18, 2026. Project 2.5 notification changes: December 1, 2026, based on `main` at `f86cf09` (including the calendar handoff).
 
 TrojanRideShare is an Android app that helps USC students share rides with other students going the same way. Students can:
 
@@ -14,6 +14,34 @@ TrojanRideShare is an Android app that helps USC students share rides with other
 - review their ride history and monthly spending
 
 The app only coordinates rides. It does not book Uber or Lyft trips or move any money.
+
+
+## Project 2.5: in-app ride notifications
+
+The `hailey/ride-notifications` branch adds an **Alerts** tab to the current app:
+
+- Organizers receive new join-request alerts.
+- Requesters receive accepted/rejected decisions, including automatic rejection when the last seat fills or the ride is cancelled.
+- Accepted members receive delay, return-to-on-time, and cancellation alerts. Delay alerts include the new departure time.
+- Alerts show newest first, Los Angeles timestamps, an unread badge and an unread-only filter. Opening an update marks it read and opens the related ride/request. Read state persists across reopening.
+- Sign-out/account switching clears the previous inbox. Firestore permits only the recipient to read an alert or mark it read. Events are committed atomically with their source changes.
+
+This is an in-app inbox; it does not send phone push alerts. Events created by the new client remain available while recipients are offline and appear when they reconnect. Historical events and changes made by older clients or legacy Cloud Functions are not backfilled.
+
+**Firebase rollout:** the project's updated `firestore.rules` must be deployed before using this build with the shared live project. Old rules reject the new notification writes and therefore their associated atomic ride/request actions. Local tests load the new rules automatically; no billing upgrade or Cloud Functions deployment is needed. This feature branch does not deploy rules or modify live demo accounts automatically.
+
+From the project root, after installing the existing dependencies:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+npm run test:notifications:rules --prefix functions
+# Start an Android emulator first; set ANDROID_SERIAL if it isn't emulator-5554.
+npm run test:notifications:device --prefix functions
+```
+
+The rule tests use `demo-trojan-notifications`. The five device tests reuse isolated `demo-trojan-device` fixtures and the `.integrationtest` application ID. Run emulator suites sequentially. Their results are described in [notification validation](docs/sprint-2.5/notification-validation.md).
+
+See the [proposed sprint plan](docs/sprint-2.5/notifications-plan.md) and [actual meeting record template](docs/sprint-2.5/meeting-records-template.md). TA/customer confirmation, actual daily scrums and the final review are team activities and are not implied by the code changes below.
 
 ## Project 2.5 addition — Add to Calendar
 

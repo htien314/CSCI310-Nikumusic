@@ -13,6 +13,8 @@ const app=initializeApp({projectId:project}),db=getFirestore(),auth=getAuth();
 const sdk=process.env.ANDROID_HOME||path.join(os.homedir(),'Library/Android/sdk');
 const adb=process.env.ANDROID_ADB||path.join(sdk,'platform-tools/adb');
 const device=process.env.ANDROID_SERIAL||'emulator-5554';
+const notificationSuite=process.env.TROJAN_NOTIFICATION_TESTS==='1';
+const testClass=notificationSuite?'NotificationsBlackBoxTest':'MembershipBlackBoxTest';
 let sequence=0;
 async function seed(scenario) {
  if(!Number.isInteger(scenario)||scenario<16||scenario>20)throw new Error('Unknown scenario');
@@ -56,13 +58,13 @@ function adbSync(args){const r=spawnSync(adb,['-s',device,...args],{encoding:'ut
  // Clear only the isolated test app; normal app accounts and data stay intact.
  adbSync(['shell','pm','clear','com.example.trojanrideshare.integrationtest']);
  const child=spawn(adb,['-s',device,'shell','am','instrument','-w','-e','class',
- 'com.example.trojanrideshare.MembershipBlackBoxTest',
+ 'com.example.trojanrideshare.'+testClass,
  'com.example.trojanrideshare.integrationtest.test/androidx.test.runner.AndroidJUnitRunner']);
  let output='';child.stdout.on('data',d=>{output+=d;process.stdout.write(d);});child.stderr.pipe(process.stderr);
  const timer=setTimeout(()=>child.kill('SIGTERM'),600000);
  let code;try{code=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',resolve);});}finally{clearTimeout(timer);}
- const report=path.resolve(__dirname,'../../../app/build/reports/membership');fs.mkdirSync(report,{recursive:true});
+ const report=path.resolve(__dirname,notificationSuite?'../../../app/build/reports/notifications':'../../../app/build/reports/membership');fs.mkdirSync(report,{recursive:true});
  fs.writeFileSync(path.join(report,'espresso.txt'),output);
- if(code!==0||!/OK \(5 tests\)/.test(output)||/FAILURES!!!|AssumptionViolated|INSTRUMENTATION_FAILED/.test(output))throw new Error('Membership Espresso suite did not pass all five tests.');
- console.log('All five membership Espresso tests passed. Report: '+path.join(report,'espresso.txt'));
+ if(code!==0||!/OK \(5 tests\)/.test(output)||/FAILURES!!!|AssumptionViolated|INSTRUMENTATION_FAILED/.test(output))throw new Error(testClass+' did not pass all five tests.');
+ console.log('All five '+testClass+' tests passed. Report: '+path.join(report,'espresso.txt'));
 })().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{await new Promise(resolve=>server.close(resolve));await deleteApp(app);});

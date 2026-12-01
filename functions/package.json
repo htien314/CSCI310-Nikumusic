@@ -12,7 +12,9 @@
     "test:device": "node test/device/verify.cjs",
     "demo:local": "node test/device/demo.cjs",
     "test:ride:device": "node test/ride-management/verify.cjs",
-    "test:membership:device": "node test/membership/verify.cjs"
+    "test:membership:device": "node test/membership/verify.cjs",
+    "test:notifications:rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --project demo-trojan-notifications --only firestore 'cd functions && node --test test/notification-rules.test.js'",
+    "test:notifications:device": "TROJAN_NOTIFICATION_TESTS=1 node test/membership/verify.cjs"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

@@ -5,6 +5,8 @@ import android.util.Log;
 import com.example.trojanrideshare.model.ActivityStatus;
 import com.example.trojanrideshare.model.Ride;
 import com.example.trojanrideshare.service.MembershipTransition;
+import com.example.trojanrideshare.service.NotificationEvents;
+import com.google.firebase.auth.FirebaseAuth;
 import com.example.trojanrideshare.util.Callback;
 import com.example.trojanrideshare.util.Constants;
 import com.google.firebase.firestore.CollectionReference;
@@ -63,11 +65,13 @@ public class FirestoreRideRepository implements RideRepository {
     @Override
     public void update(String rideId, RideMutation mutation, Callback<Ride> callback) {
         DocumentReference ref = rides.document(rideId);
+        String actor = FirebaseAuth.getInstance().getUid();
         db.runTransaction(transaction -> {
                     DocumentSnapshot snapshot = transaction.get(ref);
                     if (!snapshot.exists()) {
                         throw new NoSuchElementException("Ride not found.");
                     }
+                    Ride before = snapshot.toObject(Ride.class);
                     Ride ride = snapshot.toObject(Ride.class);
                     mutation.apply(ride);
 
@@ -75,6 +79,7 @@ public class FirestoreRideRepository implements RideRepository {
                     ride.syncParticipantIds();
 
                     transaction.set(ref, ride);
+                    NotificationWrites.append(db, transaction, NotificationEvents.rideChange(before, ride, actor));
                     return ride;
                 })
                 .addOnSuccessListener(callback::onSuccess)

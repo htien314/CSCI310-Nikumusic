@@ -4,6 +4,7 @@ import com.example.trojanrideshare.model.JoinRequest;
 import com.example.trojanrideshare.model.Participant;
 import com.example.trojanrideshare.model.Ride;
 import com.example.trojanrideshare.service.MembershipTransition;
+import com.example.trojanrideshare.service.NotificationEvents;
 import com.example.trojanrideshare.service.RideRuleException;
 import com.example.trojanrideshare.util.Constants;
 import com.google.android.gms.tasks.Task;
@@ -106,6 +107,8 @@ final class MembershipTransactions {
         for (JoinRequest request : result.changedRequests) {
             transaction.set(requests.document(request.getId()), requestMap(request, found.containsKey(request.getId())));
         }
+        NotificationWrites.append(db, transaction, NotificationEvents.requests(ride, result.changedRequests, uid));
+        NotificationWrites.append(db, transaction, NotificationEvents.rideChange(ride, result.ride, uid));
     }
 
     private static void addRequest(Map<String, JoinRequest> found, DocumentSnapshot snapshot, String rideId) {

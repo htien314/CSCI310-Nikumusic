@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="20dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/tab_notifications" android:textSize="28sp" android:textStyle="bold"
+        android:textColor="@color/app_ink" android:accessibilityHeading="true" />
+    <TextView android:id="@+id/notification_count" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textSize="16sp" />
+    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/notification_unread"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:text="@string/notifications_unread_only" />
+    <TextView android:id="@+id/notification_notice" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+    <Button android:id="@+id/notification_retry" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="@string/notifications_refresh" />
+    <ProgressBar android:id="@+id/notification_loading" android:layout_width="32dp"
+        android:layout_height="32dp" android:visibility="gone" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/notification_content" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

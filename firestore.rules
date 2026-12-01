@@ -449,6 +449,72 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Event snapshots are created only alongside a real, authorized source transition.
+    // Recipients alone can read their inbox or change its read flag.
+    match /notifications/{notificationId} {
+      function currentDeparture(ride) {
+        return ride.get('delayedDepartureTime', null) != null
+          ? ride.delayedDepartureTime : ride.departureTime;
+      }
+      function requestEvent(data, ride) {
+        let path = /databases/$(database)/documents/joinRequests/$(data.requestId);
+        let after = getAfter(path).data;
+        return after.rideId == data.rideId
+          && after.updatedAt == request.time
+          && data.closedReason == after.get('closedReason', null)
+          && data.departureTime == currentDeparture(ride)
+          && (
+            (data.type == 'JOIN_REQUEST'
+              && data.requestId == data.rideId + '_' + request.auth.uid
+              && after.userId == request.auth.uid
+              && data.recipientId == ride.organizerId
+              && after.status == 'PENDING'
+              && (!exists(path) || get(path).data.status in ['CANCELLED', 'ACCEPTED']))
+            || (data.type in ['REQUEST_ACCEPTED', 'REQUEST_REJECTED']
+              && request.auth.uid == ride.organizerId
+              && data.recipientId == after.userId
+              && get(path).data.status == 'PENDING'
+              && after.status == (data.type == 'REQUEST_ACCEPTED' ? 'ACCEPTED' : 'REJECTED'))
+          );
+      }
+      function rideEvent(data, before) {
+        let after = getAfter(ridePath(data.rideId)).data;
+        return data.requestId == null && data.closedReason == null
+          && request.auth.uid == before.organizerId
+          && data.recipientId in before.get('participantIds', [])
+          && isActive(before)
+          && data.departureTime == currentDeparture(after)
+          && (
+            (data.type == 'RIDE_CANCELLED' && after.activityStatus == 'CANCELLED')
+            || (data.type == 'RIDE_DELAYED' && after.activityStatus == 'DELAYED'
+              && (before.activityStatus != 'DELAYED'
+                || currentDeparture(before) != currentDeparture(after)))
+            || (data.type == 'RIDE_ON_TIME' && before.activityStatus == 'DELAYED'
+              && after.activityStatus == 'ON_TIME')
+          );
+      }
+      function validEvent() {
+        let data = request.resource.data;
+        let ride = get(ridePath(data.rideId)).data;
+        return data.keys().hasAll(['recipientId', 'actorId', 'rideId', 'rideTitle', 'type',
+            'requestId', 'closedReason', 'departureTime', 'createdAt', 'read'])
+          && data.keys().hasOnly(['recipientId', 'actorId', 'rideId', 'rideTitle', 'type',
+            'requestId', 'closedReason', 'departureTime', 'createdAt', 'read'])
+          && data.actorId == request.auth.uid
+          && data.recipientId is string && data.recipientId != request.auth.uid
+          && data.rideTitle == ride.title
+          && data.createdAt == request.time && data.read == false
+          && ((data.requestId is string && requestEvent(data, ride))
+            || (data.requestId == null && rideEvent(data, ride)));
+      }
+      allow read: if signedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if signedIn() && validEvent();
+      allow update: if signedIn() && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if false;
+    }
+
     // ---------------------------------------
     // Private User Profiles
     // ---------------------------------------

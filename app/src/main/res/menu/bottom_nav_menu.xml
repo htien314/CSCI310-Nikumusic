@@ -14,6 +14,10 @@
         android:icon="@drawable/ic_nav_rides"
         android:title="@string/tab_my_rides" />
     <item
+        android:id="@+id/notificationsFragment"
+        android:icon="@drawable/ic_nav_notifications"
+        android:title="@string/tab_notifications" />
+    <item
         android:id="@+id/profileFragment"
         android:icon="@drawable/ic_nav_profile"
         android:title="@string/tab_profile" />

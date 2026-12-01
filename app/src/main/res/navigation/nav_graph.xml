@@ -47,6 +47,9 @@
     </fragment>
 
     <!-- Account (Riya) -->
+    <fragment android:id="@+id/notificationsFragment"
+        android:name="com.example.trojanrideshare.ui.notifications.NotificationsFragment"
+        android:label="Notifications" />
 
     <fragment
         android:id="@+id/publicProfileFragment"
