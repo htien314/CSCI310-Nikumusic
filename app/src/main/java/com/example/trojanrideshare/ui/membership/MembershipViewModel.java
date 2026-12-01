@@ -92,6 +92,9 @@ public final class MembershipViewModel extends ViewModel {
         };
         switch (action) {
             case "request": service.request(rideId, text, callback); break;
+            case "requestFromWaitlist": service.requestFromWaitlist(rideId, text, callback); break;
+            case "waitlist": service.waitlist(rideId, callback); break;
+            case "cancelWaitlist": service.leaveWaitlist(rideId, callback); break;
             case "cancel": service.cancel(rideId, callback); break;
             case "accept": service.accept(rideId, requestId, callback); break;
             case "reject": service.reject(rideId, requestId, callback); break;

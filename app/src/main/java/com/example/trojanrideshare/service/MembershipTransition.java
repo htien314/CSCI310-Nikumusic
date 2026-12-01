@@ -18,6 +18,7 @@ import java.util.List;
 public final class MembershipTransition {
 
     public static final String REQUEST = "request";
+    public static final String WAITLIST = "waitlist";
     public static final String CANCEL = "cancel";
     public static final String ACCEPT = "accept";
     public static final String REJECT = "reject";
@@ -74,17 +75,24 @@ public final class MembershipTransition {
         boolean rideChanged = false;
 
         switch (action) {
+            case WAITLIST:
             case REQUEST: {
+                boolean waiting = WAITLIST.equals(action);
                 requireActive(ride);
                 requireBeforeDeparture(ride, now);
                 if (uid.equals(ride.getOrganizerId())) throw new RideRuleException("You cannot request your own ride.");
                 if (isMember(ride, uid)) throw new RideRuleException("You are already participating in this ride.");
-                if (ride.getParticipants().size() >= ride.getMaxRiders()) throw new RideRuleException("This ride is full.");
-                if (own != null && own.getStatus() == JoinRequest.Status.REJECTED) {
+                if (!waiting && ride.getAvailableSeats() == 0) throw new RideRuleException("This ride is full.");
+                if (waiting && ride.getAvailableSeats() > 0) throw new RideRuleException("A seat is available. Request to join instead.");
+                if (own != null && own.getStatus() == JoinRequest.Status.REJECTED
+                        && !(waiting && "RIDE_FULL".equals(own.getClosedReason()))) {
                     throw new RideRuleException("You were previously rejected from this ride.");
                 }
                 if (own != null && own.getStatus() == JoinRequest.Status.PENDING) {
                     throw new RideRuleException("You already have a pending request.");
+                }
+                if (waiting && own != null && own.getStatus() == JoinRequest.Status.WAITLISTED) {
+                    throw new RideRuleException("You are already on the waitlist.");
                 }
                 String text = message == null ? "" : message.trim();
                 if (text.length() > 1000) throw new RideRuleException("Use a message of at most 1,000 characters.");
@@ -95,14 +103,15 @@ public final class MembershipTransition {
                 created.setUserId(uid);
                 created.setDisplayName(displayName);
                 created.setMessage(text);
-                created.setStatus(JoinRequest.Status.PENDING);
+                created.setStatus(waiting ? JoinRequest.Status.WAITLISTED : JoinRequest.Status.PENDING);
                 created.setCreatedAt(now);
                 created.setUpdatedAt(now);
                 changed.add(created);
                 break;
             }
             case CANCEL:
-                if (own == null || own.getStatus() != JoinRequest.Status.PENDING) {
+                if (own == null || (own.getStatus() != JoinRequest.Status.PENDING
+                        && own.getStatus() != JoinRequest.Status.WAITLISTED)) {
                     throw new RideRuleException("There is no pending request to cancel.");
                 }
                 setStatus(own, JoinRequest.Status.CANCELLED, null, now, changed);

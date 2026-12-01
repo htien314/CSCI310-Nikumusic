@@ -12,6 +12,7 @@ public final class Constants {
     public static final String COLLECTION_USERS = "users";
     public static final String COLLECTION_RIDES = "rides";
     public static final String COLLECTION_JOIN_REQUESTS = "joinRequests";
+    public static final String COLLECTION_RIDE_WAITLISTS = "rideWaitlists";
     public static final String COLLECTION_COST_SHARES = "costShares";
 
     // Ride rules (TA confirmed: max riders includes the organizer)

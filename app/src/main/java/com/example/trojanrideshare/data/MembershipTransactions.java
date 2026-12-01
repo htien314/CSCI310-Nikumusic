@@ -71,6 +71,19 @@ final class MembershipTransactions {
     private void apply(Transaction transaction, String action, String rideId, String targetId,
                        String message, String uid, List<DocumentReference> pendingRefs)
             throws FirebaseFirestoreException {
+        // A cancelled/completed ride may no longer be readable by a waiting nonparticipant.
+        // Withdrawing one's private entry needs no ride read and cannot change ride membership.
+        if ("cancelWaitlist".equals(action)) {
+            DocumentReference entry = db.collection(Constants.COLLECTION_RIDE_WAITLISTS)
+                    .document(MembershipTransition.requestId(rideId, uid));
+            DocumentSnapshot snapshot = transaction.get(entry);
+            if (!snapshot.exists() || !uid.equals(snapshot.getString("userId"))
+                    || !"WAITLISTED".equals(snapshot.getString("status"))) {
+                throw new RideRuleException("You are no longer on this waitlist. Refresh the ride.");
+            }
+            transaction.update(entry, "status", "CANCELLED", "updatedAt", FieldValue.serverTimestamp());
+            return;
+        }
         DocumentReference rideRef = db.collection(Constants.COLLECTION_RIDES).document(rideId);
         CollectionReference requests = db.collection(Constants.COLLECTION_JOIN_REQUESTS);
 
@@ -78,20 +91,51 @@ final class MembershipTransactions {
         if (!rideSnapshot.exists()) throw new RideRuleException("Ride not found.");
         Ride ride = rideSnapshot.toObject(Ride.class);
 
+        boolean promoting = "requestFromWaitlist".equals(action);
+        boolean waitlistAction = MembershipTransition.WAITLIST.equals(action);
+        String ownId = MembershipTransition.requestId(rideId, uid);
+        DocumentReference waitingRef = db.collection(Constants.COLLECTION_RIDE_WAITLISTS).document(ownId);
+        // Existing actions do not read the new collection, so the original app flow remains usable
+        // even before its rules have been deployed. Both waitlist writes and promotions are atomic.
+        DocumentSnapshot waitingSnapshot = waitlistAction || promoting
+                ? transaction.get(waitingRef) : null;
+        JoinRequest waiting = waitingSnapshot != null && waitingSnapshot.exists()
+                ? waitingSnapshot.toObject(JoinRequest.class) : null;
         Map<String, JoinRequest> found = new LinkedHashMap<>();
         addRequest(found, transaction.get(requests.document(MembershipTransition.requestId(rideId, uid))), rideId);
         if (targetId != null) addRequest(found, transaction.get(requests.document(targetId)), rideId);
         for (DocumentReference ref : pendingRefs) addRequest(found, transaction.get(ref), rideId);
 
+        if (promoting && (waiting == null || waiting.getStatus() != JoinRequest.Status.WAITLISTED)) {
+            throw new RideRuleException("You are no longer on this waitlist. Refresh the ride.");
+        }
+        JoinRequest original = found.get(ownId);
+        if (waitlistAction) {
+            if (MembershipTransition.WAITLIST.equals(action) && original != null
+                    && (original.getStatus() == JoinRequest.Status.PENDING
+                    || (original.getStatus() == JoinRequest.Status.REJECTED
+                    && !"RIDE_FULL".equals(original.getClosedReason())))) {
+                throw new RideRuleException("Your existing request does not allow joining this waitlist.");
+            }
+            found.remove(ownId);
+            if (waiting != null) found.put(ownId, waiting);
+        }
         String displayName = null;
-        if (MembershipTransition.REQUEST.equals(action)) {
+        if (MembershipTransition.REQUEST.equals(action) || MembershipTransition.WAITLIST.equals(action) || promoting) {
             DocumentSnapshot profile = transaction.get(db.collection("users").document(uid));
             displayName = profile.getString("nickname");
             if (displayName == null) throw new RideRuleException("Finish your profile before requesting rides.");
         }
 
+        if (promoting && waiting != null
+                && waiting.getStatus() == JoinRequest.Status.WAITLISTED && original != null
+                && original.getStatus() == JoinRequest.Status.REJECTED
+                && "RIDE_FULL".equals(original.getClosedReason())) {
+            found.put(ownId, waiting);
+        }
         MembershipTransition.Result result = MembershipTransition.apply(ride, new ArrayList<>(found.values()),
-                action, uid, targetId, message, displayName, Timestamp.now());
+                promoting ? MembershipTransition.REQUEST : action,
+                uid, targetId, message, displayName, Timestamp.now());
 
         if (result.rideChanged) {
             // Only membership fields; route, times, notes and costs are never rewritten.
@@ -104,7 +148,12 @@ final class MembershipTransactions {
             transaction.update(rideRef, fields);
         }
         for (JoinRequest request : result.changedRequests) {
-            transaction.set(requests.document(request.getId()), requestMap(request, found.containsKey(request.getId())));
+            transaction.set(waitlistAction ? waitingRef : requests.document(request.getId()),
+                    requestMap(request, found.containsKey(request.getId())));
+        }
+        if (promoting && waiting != null
+                && waiting.getStatus() == JoinRequest.Status.WAITLISTED) {
+            transaction.update(waitingRef, "status", "CANCELLED", "updatedAt", FieldValue.serverTimestamp());
         }
     }
 
@@ -134,7 +183,8 @@ final class MembershipTransactions {
 
     // The server stamps updatedAt (and createdAt for a new or resubmitted request), so the rules can check it.
     private static Map<String, Object> requestMap(JoinRequest request, boolean existed) {
-        boolean submitted = request.getStatus() == JoinRequest.Status.PENDING;
+        boolean submitted = request.getStatus() == JoinRequest.Status.PENDING
+                || request.getStatus() == JoinRequest.Status.WAITLISTED;
         Map<String, Object> map = new HashMap<>();
         map.put("rideId", request.getRideId());
         map.put("userId", request.getUserId());

@@ -5,7 +5,7 @@ import com.google.firebase.firestore.DocumentId;
 
 /** One request per ride/user. Cancelled pending requests can be submitted again. */
 public class JoinRequest {
-    public enum Status { PENDING, ACCEPTED, REJECTED, CANCELLED }
+    public enum Status { PENDING, ACCEPTED, REJECTED, CANCELLED, WAITLISTED }
     @DocumentId private String id;
     private String rideId;
     private String userId;

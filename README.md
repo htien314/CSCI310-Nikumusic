@@ -15,6 +15,14 @@ TrojanRideShare is an Android app that helps USC students share rides with other
 
 The app only coordinates rides. It does not book Uber or Lyft trips or move any money.
 
+## Project 2.5 addition - Ride waitlist (Estelle)
+
+In **My Rides**, browse **Full rides with waitlists**, open a ride, and tap **Join waitlist**. You can also open a ride's membership screen from ride details. **Your waitlists** shows the rides you are waiting for, and **Leave waitlist** withdraws your entry.
+
+While the membership screen is open, seat availability updates live. When a seat opens, the rider sees a **seat available** message and can choose **Request available seat**. The organizer approves that request through the existing inbox. A waitlist entry does not reserve a seat, automatically add a participant, or change the cost split. This version provides in-app availability messages, not background push notifications or automatic promotion.
+
+This local feature includes updated `firestore.rules`. Those rules have **not** been deployed to the shared Firebase project. Use the local Firebase emulators to try the complete feature without changing live Firebase data. See [waitlist setup and demo](docs/ride-waitlist.md).
+
 ## Project 2.5 addition — Add to Calendar
 
 Organizers and accepted participants can open an upcoming ride and tap **Add to Calendar**. The calendar app opens an editable event with the ride title, pickup location, destination in the description, and current departure time (including a delay). Review the event and tap Save in the calendar app. The end time is an editable one-hour default, not a travel-time estimate.
@@ -229,7 +237,7 @@ npm ci --prefix functions
 
 ### 7.2 White-box tests (JUnit)
 
-The suite on this calendar branch contains 275 local unit tests, including WB01–WB25 and eight calendar-event tests. No Android or Firebase emulator is needed. Node dependencies are not required for this JUnit command.
+The suite on this waitlist branch contains 282 local unit tests, including WB01–WB25, eight calendar-event tests and seven waitlist tests. No Android or Firebase emulator is needed. Node dependencies are not required for this JUnit command.
 
 ```bash
 ./gradlew :app:testDebugUnitTest

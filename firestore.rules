@@ -362,6 +362,41 @@ service cloud.firestore {
 
     }
 
+    // Waitlists are separate so older apps can still deserialize every join request.
+    match /rideWaitlists/{entryId} {
+      function waitingRide() { return get(ridePath(request.resource.data.rideId)).data; }
+      function validEntry() {
+        let data = request.resource.data;
+        let ride = waitingRide();
+        let existingRequest = /databases/$(database)/documents/joinRequests/$(entryId);
+        return entryId == data.rideId + '_' + request.auth.uid
+          && data.keys().hasOnly(['rideId', 'userId', 'displayName', 'message', 'status', 'createdAt', 'updatedAt'])
+          && data.userId == request.auth.uid && data.status == 'WAITLISTED'
+          && data.displayName == get(userPath(request.auth.uid)).data.nickname
+          && data.message is string && data.message.size() <= 1000
+          && data.createdAt == request.time && data.updatedAt == request.time
+          && isActive(ride) && beforeDeparture(ride)
+          && ride.organizerId != request.auth.uid
+          && !(request.auth.uid in ride.get('participantIds', []))
+          && ride.participants.size() == ride.maxRiders
+          && (!exists(existingRequest) || get(existingRequest).data.status in ['CANCELLED', 'ACCEPTED']
+            || (get(existingRequest).data.status == 'REJECTED'
+              && get(existingRequest).data.get('closedReason', '') == 'RIDE_FULL'));
+      }
+      allow get: if signedIn() && (resource == null
+        || resource.data.userId == request.auth.uid
+        || get(ridePath(resource.data.rideId)).data.organizerId == request.auth.uid);
+      allow list: if signedIn() && (resource.data.userId == request.auth.uid
+        || get(ridePath(resource.data.rideId)).data.organizerId == request.auth.uid);
+      allow create: if signedIn() && validEntry();
+      allow update: if signedIn() && resource.data.userId == request.auth.uid && (
+        (resource.data.status == 'CANCELLED' && validEntry())
+        || (resource.data.status == 'WAITLISTED' && request.resource.data.status == 'CANCELLED'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time));
+      allow delete: if false;
+    }
+
     // ---------------------------------------
     // Join Requests
     // Based on Hailey's earlier rules
@@ -420,7 +455,9 @@ service cloud.firestore {
       // validSubmission() requires that the rider is not currently in the ride.
       allow update: if signedIn()
         && resource.data.userId == request.auth.uid
-        && resource.data.status in ['CANCELLED', 'ACCEPTED']
+        && (resource.data.status in ['CANCELLED', 'ACCEPTED']
+          || (resource.data.status == 'REJECTED' && resource.data.get('closedReason', '') == 'RIDE_FULL'
+            && get(/databases/$(database)/documents/rideWaitlists/$(requestId)).data.status == 'WAITLISTED'))
         && validSubmission();
 
       // The rider withdraws their own pending request.

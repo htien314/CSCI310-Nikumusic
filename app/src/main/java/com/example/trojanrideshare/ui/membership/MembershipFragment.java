@@ -106,6 +106,15 @@ public final class MembershipFragment extends Fragment {
                     () -> model.act("cancel", request.getRideId(), null, null))); count++;
         }
         if (count == 0) text("You have no pending requests.");
+        heading("Your waitlists"); count = 0;
+        for (JoinRequest request : sorted(model.getMine().getValue())) if (request.getStatus() == JoinRequest.Status.WAITLISTED) {
+            Ride ride = findRide(request.getRideId());
+            text((ride == null ? "Ride" : ride.getTitle()) + " · Waitlisted " + time(request.getCreatedAt()));
+            showWaitlistAvailability(ride);
+            button("View waitlist", () -> open(request.getRideId()));
+            button("Leave waitlist", () -> model.act("cancelWaitlist", request.getRideId(), null, null)); count++;
+        }
+        if (count == 0) text("You are not on any waitlists.");
         heading("Request updates"); count = 0;
         for (JoinRequest request : sorted(model.getMine().getValue())) {
             if (request.getStatus() != JoinRequest.Status.REJECTED
@@ -122,6 +131,12 @@ public final class MembershipFragment extends Fragment {
         for (Ride ride : rides) if (!ride.isFinished() && beforeDeparture(ride) && !ride.isOrganizer(model.getUserId())
                 && !isMember(ride) && ride.getAvailableSeats() > 0) { rideLink(ride); count++; }
         if (count == 0) text("There are no other open rides right now.");
+        heading("Full rides with waitlists"); count = 0;
+        for (Ride ride : rides) if (!ride.isFinished() && beforeDeparture(ride)
+                && !ride.isOrganizer(model.getUserId()) && !isMember(ride) && ride.getAvailableSeats() == 0) {
+            rideLink(ride); count++;
+        }
+        if (count == 0) text("There are no full rides to waitlist right now.");
     }
     private void showUnavailableRequest() {
         model.watchInbox(null);
@@ -133,6 +148,10 @@ public final class MembershipFragment extends Fragment {
         if (own != null) {
             text("Your request: " + label(own.getStatus().name()) + " · " + time(own.getCreatedAt()));
             showClosure(own);
+        }
+        if (own != null && own.getStatus() == JoinRequest.Status.WAITLISTED) {
+            text("This waitlist is no longer active because the ride is unavailable.");
+            button("Leave waitlist", () -> model.act("cancelWaitlist", rideId, null, null));
         }
         text("This ride is not available in your current list. You can still review your own request status.");
         button("Back to My Rides", () -> {
@@ -171,10 +190,20 @@ public final class MembershipFragment extends Fragment {
         } else if (own != null && own.getStatus() == JoinRequest.Status.PENDING) {
             button("Cancel request", () -> confirm("Cancel this pending request?", "Cancel request",
                     () -> model.act("cancel", ride.getId(), null, null)));
+        } else if (own != null && own.getStatus() == JoinRequest.Status.WAITLISTED) {
+            showWaitlistAvailability(ride);
+            if (!ride.isFinished() && beforeDeparture(ride) && ride.getAvailableSeats() > 0) {
+                button("Request available seat", () -> requestDialog(ride.getId(), true));
+            }
+            button("Leave waitlist", () -> confirm("Leave this ride's waitlist?", "Leave waitlist",
+                    () -> model.act("cancelWaitlist", ride.getId(), null, null)));
         } else if (own != null && own.getStatus() == JoinRequest.Status.REJECTED) {
-            text("Your previous request was rejected. You cannot request this ride again.");
+            if ("RIDE_FULL".equals(own.getClosedReason()) && canWaitlist(ride)) showWaitlistButton(ride);
+            else text("Your previous request was rejected. You cannot request this ride again.");
         } else if (!ride.isFinished() && beforeDeparture(ride) && !ride.isOrganizer(model.getUserId()) && !isMember(ride) && ride.getAvailableSeats() > 0) {
             button("Request to join", () -> requestDialog(ride.getId()));
+        } else if (canWaitlist(ride)) {
+            showWaitlistButton(ride);
         }
         if (ride.isOrganizer(model.getUserId())) {
             model.watchInbox(ride.getId()); heading("Organizer inbox");
@@ -190,18 +219,40 @@ public final class MembershipFragment extends Fragment {
                 count++;
             }
             if (count == 0) text("No pending requests for this ride.");
+            heading("Waitlist"); count = 0;
+            List<JoinRequest> waiting = sorted(model.getInbox().getValue());
+            java.util.Collections.reverse(waiting);
+            for (JoinRequest request : waiting) if (request.getStatus() == JoinRequest.Status.WAITLISTED) {
+                text(request.getDisplayName() + " · Waitlisted " + time(request.getCreatedAt())); count++;
+            }
+            if (count == 0) text("Nobody is waiting for a seat.");
         } else model.watchInbox(null);
+    }
+    private boolean canWaitlist(Ride ride) {
+        return !ride.isFinished() && beforeDeparture(ride) && ride.getAvailableSeats() == 0
+                && !ride.isOrganizer(model.getUserId()) && !isMember(ride);
+    }
+    private void showWaitlistButton(Ride ride) {
+        text("This ride is full. Join the waitlist to watch for an open seat. Organizer approval is still required.");
+        button("Join waitlist", () -> model.act("waitlist", ride.getId(), null, null));
+    }
+    private void showWaitlistAvailability(Ride ride) {
+        if (ride == null || ride.isFinished()) text("This waitlist is no longer active.");
+        else if (!beforeDeparture(ride)) text("This ride has departed. Requests are closed.");
+        else if (ride.getAvailableSeats() > 0) text("A seat is available! Open this ride to request it. Organizer approval is required; a seat is not reserved.");
+        else text("You are on the waitlist. Seat availability updates here while you are in the app.");
     }
     private static boolean beforeDeparture(Ride ride) {
         return ride.getCurrentDepartureTime() != null
                 && ride.getCurrentDepartureTime().toDate().getTime() > System.currentTimeMillis();
     }
-    private void requestDialog(String id) {
+    private void requestDialog(String id) { requestDialog(id, false); }
+    private void requestDialog(String id, boolean fromWaitlist) {
         EditText input = new EditText(requireContext());
         input.setHint(R.string.membership_message_hint);
         input.setMinLines(2); input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
         new MaterialAlertDialogBuilder(requireContext()).setTitle("Request to join").setView(input)
-                .setPositiveButton("Send request", (dialog, which) -> model.act("request", id, null, input.getText().toString()))
+                .setPositiveButton("Send request", (dialog, which) -> model.act(fromWaitlist ? "requestFromWaitlist" : "request", id, null, input.getText().toString()))
                 .setNegativeButton("Cancel", null).show();
     }
     private void confirm(String message, String action, Runnable run) {
