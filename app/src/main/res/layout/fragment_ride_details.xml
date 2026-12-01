@@ -14,6 +14,11 @@
             <include android:id="@+id/row_organizer" layout="@layout/view_ride_detail_row" />
             <include android:id="@+id/row_riders" layout="@layout/view_ride_detail_row" />
             <include android:id="@+id/row_note" layout="@layout/view_ride_detail_row" />
+            <LinearLayout android:id="@+id/ride_calendar_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:layout_marginTop="12dp" android:layout_marginBottom="12dp">
+                <Button android:id="@+id/ride_calendar_button" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ride_add_to_calendar" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/ride_calendar_hint" android:textColor="@color/app_muted" android:textSize="14sp" />
+                <TextView android:id="@+id/ride_calendar_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/app_error" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+            </LinearLayout>
             <Button android:id="@+id/ride_participants_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ride_open_participants" />
             <Button android:id="@+id/ride_membership_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/full_app_membership" />
             <LinearLayout android:id="@+id/organizer_controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone">

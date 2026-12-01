@@ -210,6 +210,78 @@ public class RideManagementBlackBoxTest {
         assertNull(ride(blocked).get("completedAt"));
     }
 
+    @Test public void calendarOrganizerExportsDelayedTimeAndCanReturn() throws Exception {
+        seed(9); signIn(); openRide(fixture.getString("rideId"));
+        ZonedDateTime original = Instant.ofEpochMilli(fixture.getLong("departureMillis")).atZone(LA);
+        chooseDelay(original.plusMinutes(30)); waitRow(R.id.row_activity, "Delayed");
+        java.util.concurrent.atomic.AtomicReference<Intent> captured = new java.util.concurrent.atomic.AtomicReference<>();
+        android.app.Instrumentation.ActivityMonitor monitor = calendarMonitor(captured, false);
+        InstrumentationRegistry.getInstrumentation().addMonitor(monitor);
+        try {
+            waitId(R.id.ride_calendar_button);
+            onView(withId(R.id.ride_calendar_button)).perform(scrollTo(), click());
+            assertCalendarIntent(captured.get(), original.plusMinutes(30).toInstant().toEpochMilli());
+            onView(withId(R.id.ride_calendar_button)).check(matches(androidx.test.espresso.matcher.ViewMatchers.isEnabled()));
+        } finally { InstrumentationRegistry.getInstrumentation().removeMonitor(monitor); }
+    }
+
+    @Test public void calendarIsAvailableToMemberButNotUnrelatedUser() throws Exception {
+        seed(9);
+        fixture.put("email", fixture.getString("memberEmail"));
+        signIn(); openRide(fixture.getString("rideId")); waitId(R.id.ride_calendar_button);
+        fixture.put("email", fixture.getString("strangerEmail"));
+        signIn(); openRide(fixture.getString("rideId"));
+        onView(withId(R.id.ride_calendar_actions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+    }
+
+    @Test public void calendarMissingAppShowsMessageAndRetryWorks() throws Exception {
+        seed(9); signIn(); openRide(fixture.getString("rideId")); waitId(R.id.ride_calendar_button);
+        java.util.concurrent.atomic.AtomicReference<Intent> captured = new java.util.concurrent.atomic.AtomicReference<>();
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        android.app.Instrumentation.ActivityMonitor missing = calendarMonitor(captured, true);
+        instrumentation.addMonitor(missing);
+        try {
+            onView(withId(R.id.ride_calendar_button)).perform(scrollTo(), click());
+            onView(withId(R.id.ride_calendar_message)).check(matches(withText(R.string.ride_calendar_unavailable)));
+        } finally { instrumentation.removeMonitor(missing); }
+        android.app.Instrumentation.ActivityMonitor retry = calendarMonitor(captured, false);
+        instrumentation.addMonitor(retry);
+        try {
+            onView(withId(R.id.ride_calendar_button)).perform(scrollTo(), click());
+            assertCalendarIntent(captured.get(), fixture.getLong("departureMillis"));
+            onView(withId(R.id.ride_calendar_message)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        } finally { instrumentation.removeMonitor(retry); }
+    }
+
+    private android.app.Instrumentation.ActivityMonitor calendarMonitor(
+            java.util.concurrent.atomic.AtomicReference<Intent> captured, boolean missing) {
+        return new android.app.Instrumentation.ActivityMonitor() {
+            @Override public android.app.Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_INSERT.equals(intent.getAction())
+                        || !android.provider.CalendarContract.Events.CONTENT_URI.equals(intent.getData())) return null;
+                captured.set(new Intent(intent));
+                if (missing) throw new android.content.ActivityNotFoundException("Test fixture: no calendar app");
+                return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null);
+            }
+        };
+    }
+
+    private void assertCalendarIntent(Intent intent, long begin) {
+        org.junit.Assert.assertNotNull("Calendar editor must be launched", intent);
+        assertEquals(Intent.ACTION_INSERT, intent.getAction());
+        assertEquals(android.provider.CalendarContract.Events.CONTENT_URI, intent.getData());
+        assertEquals("vnd.android.cursor.dir/event", intent.getType());
+        assertEquals("TrojanRideShare: BB09 delay " + fixture.optString("suffix"),
+                intent.getStringExtra(android.provider.CalendarContract.Events.TITLE));
+        assertEquals(USC, intent.getStringExtra(android.provider.CalendarContract.Events.EVENT_LOCATION));
+        assertEquals(begin, intent.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1));
+        assertEquals(begin + 3600000, intent.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, -1));
+        assertTrue(intent.getStringExtra(android.provider.CalendarContract.Events.DESCRIPTION).contains(LAX));
+        assertTrue(intent.getStringExtra(android.provider.CalendarContract.Events.DESCRIPTION).contains("will not automatically update"));
+        org.junit.Assert.assertFalse(intent.getBooleanExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true));
+        assertEquals("America/Los_Angeles", intent.getStringExtra(android.provider.CalendarContract.Events.EVENT_TIMEZONE));
+    }
+
     // ---- Steps a user takes ----
 
     private void createRide(String title, int maxRiders, String cost, ZonedDateTime departure) throws Exception {

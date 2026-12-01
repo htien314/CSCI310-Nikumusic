@@ -2,6 +2,7 @@ package com.example.trojanrideshare.ui.ride;
 
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
+import android.content.ActivityNotFoundException;
 import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.View;
@@ -20,7 +21,9 @@ import com.example.trojanrideshare.model.ActivityStatus;
 import com.example.trojanrideshare.model.CapacityStatus;
 import com.example.trojanrideshare.model.Participant;
 import com.example.trojanrideshare.model.Ride;
+import com.example.trojanrideshare.service.RideCalendarEvent;
 import com.example.trojanrideshare.ui.common.LoadingErrorView;
+import com.example.trojanrideshare.ui.common.UiState;
 import com.example.trojanrideshare.util.Constants;
 import com.example.trojanrideshare.util.MoneyFormatter;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -49,6 +52,9 @@ public class RideDetailsFragment extends Fragment {
     private Button cancelButton;
     private Button completeRideButton; // Added for ride completion
     private Button viewPaymentsButton; // Added for payment tracking
+    private View calendarActions;
+    private Button calendarButton;
+    private TextView calendarMessage;
 
     // Refresh completion availability when the departure time passes.
     private final android.os.Handler completionHandler =
@@ -69,6 +75,7 @@ public class RideDetailsFragment extends Fragment {
 
                 completeRideButton.setVisibility(
                         canComplete ? View.VISIBLE : View.GONE);
+                updateCalendarActions(ride);
             }
 
             completionHandler.postDelayed(this, 1000);
@@ -90,6 +97,10 @@ public class RideDetailsFragment extends Fragment {
         delayButton = view.findViewById(R.id.delay_button);
         onTimeButton = view.findViewById(R.id.on_time_button);
         cancelButton = view.findViewById(R.id.cancel_button);
+        calendarActions = view.findViewById(R.id.ride_calendar_actions);
+        calendarButton = view.findViewById(R.id.ride_calendar_button);
+        calendarMessage = view.findViewById(R.id.ride_calendar_message);
+        calendarButton.setOnClickListener(v -> addToCalendar());
 
         view.findViewById(R.id.ride_participants_button).setOnClickListener(v -> {
             Ride ride = viewModel.getRide().getValue();
@@ -211,6 +222,37 @@ public class RideDetailsFragment extends Fragment {
 
         delayButton.setText(delayed ? R.string.ride_details_change_delay : R.string.ride_details_mark_delayed);
         onTimeButton.setVisibility(delayed ? View.VISIBLE : View.GONE);
+        updateCalendarActions(ride);
+    }
+
+    private void updateCalendarActions(@Nullable Ride ride) {
+        if (calendarActions == null) return;
+        UiState state = viewModel.getState().getValue();
+        boolean ready = state != null
+                && state.getStatus() == UiState.Status.SUCCESS;
+        calendarActions.setVisibility(ready && RideCalendarEvent.canAdd(
+                ride, CurrentUser.id(), System.currentTimeMillis()) ? View.VISIBLE : View.GONE);
+    }
+
+    private void addToCalendar() {
+        Ride ride = viewModel.getRide().getValue();
+        long now = System.currentTimeMillis();
+        if (viewModel.getState().getValue() == null
+                || viewModel.getState().getValue().getStatus()
+                    != UiState.Status.SUCCESS
+                || !RideCalendarEvent.canAdd(ride, CurrentUser.id(), now)) {
+            updateCalendarActions(ride);
+            return;
+        }
+        calendarMessage.setVisibility(View.GONE);
+        RideCalendarEvent event = RideCalendarEvent.fromRide(
+                ride, CurrentUser.id(), now);
+        try {
+            startActivity(RideCalendarIntent.create(requireContext(), event));
+        } catch (ActivityNotFoundException | SecurityException error) {
+            calendarMessage.setText(R.string.ride_calendar_unavailable);
+            calendarMessage.setVisibility(View.VISIBLE);
+        }
     }
 
     /** Hides the row when there is no value to show. */
@@ -266,6 +308,8 @@ public class RideDetailsFragment extends Fragment {
         onTimeButton.setEnabled(enabled);
         cancelButton.setEnabled(enabled);
         completeRideButton.setEnabled(enabled); // Added for ride completion
+        calendarButton.setEnabled(enabled);
+        updateCalendarActions(viewModel.getRide().getValue());
     }
 
     private ZonedDateTime currentDeparture() {
@@ -317,6 +361,9 @@ public class RideDetailsFragment extends Fragment {
         completionHandler.removeCallbacks(refreshCompletionButton);
         completeRideButton = null;
         viewPaymentsButton = null;
+        calendarActions = null;
+        calendarButton = null;
+        calendarMessage = null;
         super.onDestroyView();
     }
 }

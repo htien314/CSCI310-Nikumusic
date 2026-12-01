@@ -1,0 +1,7 @@
+<resources>
+    <string name="ride_add_to_calendar">Add to Calendar</string>
+    <string name="ride_calendar_hint">Review the event before saving. Later ride changes will not update your calendar.</string>
+    <string name="ride_calendar_unavailable">No calendar app could open this event. Install or enable a calendar app and try again.</string>
+    <string name="calendar_event_title">TrojanRideShare: %1$s</string>
+    <string name="calendar_event_description">Pickup: %1$s\nDestination: %2$s\n\nThe end time defaults to one hour after departure. Adjust it for your trip.\nCheck TrojanRideShare for updates: delays and cancellations will not automatically update this event.</string>
+</resources>

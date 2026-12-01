@@ -1,0 +1,28 @@
+{
+  "verified_on": "2026-11-30",
+  "base_main": "ea37bf27c1543fada555f13a9befc73b19a73e2e",
+  "jvm": {
+    "tests": 275,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_calendar_tests": 8
+  },
+  "build": {
+    "assembleDebug": "passed",
+    "lintDebug": "passed"
+  },
+  "device": {
+    "emulator": "Pixel 4 API 33",
+    "tests": 3,
+    "failures": 0,
+    "backend": "local demo-trojan-device Auth and Firestore emulators",
+    "checks": [
+      "Organizer opens delayed event with correct fields and can return",
+      "Accepted member sees action; unrelated user does not",
+      "Missing calendar handler shows error; retry works"
+    ],
+    "scope": "Calendar intents intercepted; no event saved into a calendar account.",
+    "earlier_attempts": "Launcher ANR dialogs and a temporary emulator network outage interrupted earlier runs. Unchanged UI tests passed after recovery."
+  }
+}

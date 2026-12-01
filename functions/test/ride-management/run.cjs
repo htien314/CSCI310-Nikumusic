@@ -19,6 +19,7 @@ const HOUR=3600000,MINUTE=60000;
 const USC={address:'University of Southern California, Los Angeles',latitude:34.0224,longitude:-118.2851};
 const LAX={address:'Los Angeles International Airport, Los Angeles',latitude:33.9416,longitude:-118.4085};
 let sequence=0;
+const calendarOnly=process.env.TROJAN_RIDE_SUITE==='calendar';
 
 /** Tomorrow at 10:00 in Los Angeles, as epoch milliseconds. */
 function tomorrowTenAmLosAngeles() {
@@ -54,6 +55,21 @@ async function seed(scenario) {
   const id=`ride-bb09-${suffix}`,departure=tomorrowTenAmLosAngeles();
   batch.set(db.doc('rides/'+id),rideDoc(`BB09 delay ${suffix}`,user.uid,name,departure));
   Object.assign(fixture,{rideId:id,departureMillis:departure});
+  if(calendarOnly){
+   const member=await auth.createUser({email:`calendar-member-${suffix}@usc.edu`,password});
+   const stranger=await auth.createUser({email:`calendar-stranger-${suffix}@usc.edu`,password});
+   for(const [person,label] of [[member,'Calendar member'],[stranger,'Calendar stranger']]){
+    batch.set(db.doc('users/'+person.uid),{uid:person.uid,nickname:label,fullName:label,
+     uscEmail:person.email,uscId:String(Number(uscId)+(person===member?1:2)),graduationYear:2028});
+    batch.set(db.doc('publicProfiles/'+person.uid),{displayName:label,fullName:label});
+   }
+   const accepted=new Timestamp(Math.floor(Date.now()/1000),0);
+   const data=rideDoc(`BB09 delay ${suffix}`,user.uid,name,departure);
+   data.participants.push({userId:member.uid,displayName:'Calendar member',acceptedAt:accepted});
+   data.participantIds.push(member.uid);
+   batch.set(db.doc('rides/'+id),data);
+   Object.assign(fixture,{memberEmail:member.email,strangerEmail:stranger.email});
+  }
  }
  if(scenario===10){
   // Just outside and just inside the three-hour cutoff, allowing for the time the UI takes.
@@ -82,15 +98,21 @@ function adbSync(args){const r=spawnSync(adb,['-s',device,...args],{encoding:'ut
  adbSync(['install','-r',path.join(root,'app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')]);
  // Clear only the isolated test app; the normal app's accounts and data stay intact.
  adbSync(['shell','pm','clear','com.example.trojanrideshare.integrationtest']);
- const child=spawn(adb,['-s',device,'shell','am','instrument','-w','-e','class',
-  'com.example.trojanrideshare.RideManagementBlackBoxTest',
+ const methods=calendarOnly?[
+  'calendarOrganizerExportsDelayedTimeAndCanReturn','calendarIsAvailableToMemberButNotUnrelatedUser',
+  'calendarMissingAppShowsMessageAndRetryWorks']:[
+  'bb06_createValidRideShowsItsDetails','bb07_capacityPickerOffersOnlyTwoToSixAndBothEndsSave',
+  'bb08_pastDepartureIsRejectedAndNothingIsSaved','bb09_organizerDelaysRideAndOriginalTimeIsKept',
+  'bb10_cancellationAllowedBeforeCutoffAndRefusedInsideIt'];
+ const selected=methods.map(method=>'com.example.trojanrideshare.RideManagementBlackBoxTest#'+method).join(',');
+ const child=spawn(adb,['-s',device,'shell','am','instrument','-w','-e','class',selected,
   'com.example.trojanrideshare.integrationtest.test/androidx.test.runner.AndroidJUnitRunner']);
  let output='';child.stdout.on('data',d=>{output+=d;process.stdout.write(d);});child.stderr.pipe(process.stderr);
  const timer=setTimeout(()=>child.kill('SIGTERM'),900000);
  let code;try{code=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',resolve);});}finally{clearTimeout(timer);}
- const report=path.resolve(__dirname,'../../../app/build/reports/ride-management');fs.mkdirSync(report,{recursive:true});
+ const report=path.resolve(__dirname,calendarOnly?'../../../app/build/reports/calendar':'../../../app/build/reports/ride-management');fs.mkdirSync(report,{recursive:true});
  fs.writeFileSync(path.join(report,'espresso.txt'),output);
- if(code!==0||!/OK \(5 tests\)/.test(output)||/FAILURES!!!|AssumptionViolated|INSTRUMENTATION_FAILED/.test(output))
-  throw new Error('Ride management Espresso suite did not pass all five tests.');
- console.log('All five ride management Espresso tests passed. Report: '+path.join(report,'espresso.txt'));
+ if(code!==0||!output.includes(`OK (${methods.length} tests)`)||/FAILURES!!!|AssumptionViolated|INSTRUMENTATION_FAILED/.test(output))
+  throw new Error('Device suite did not pass every selected test.');
+ console.log(`${methods.length} ${calendarOnly?'calendar':'ride management'} Espresso tests passed. Report: `+path.join(report,'espresso.txt'));
 })().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{await new Promise(resolve=>server.close(resolve));await deleteApp(app);});
