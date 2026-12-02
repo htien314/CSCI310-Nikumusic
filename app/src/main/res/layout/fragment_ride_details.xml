@@ -19,6 +19,14 @@
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/ride_calendar_hint" android:textColor="@color/app_muted" android:textSize="14sp" />
                 <TextView android:id="@+id/ride_calendar_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/app_error" android:visibility="gone" android:accessibilityLiveRegion="polite" />
             </LinearLayout>
+            <LinearLayout android:id="@+id/ride_fare_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:layout_marginBottom="12dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <Button android:id="@+id/ride_uber_price_button" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="@string/ride_check_uber_price" />
+                    <Button android:id="@+id/ride_lyft_price_button" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="@string/ride_check_lyft_price" />
+                </LinearLayout>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/ride_fare_hint" android:textColor="@color/app_muted" android:textSize="14sp" />
+                <TextView android:id="@+id/ride_fare_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/app_error" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+            </LinearLayout>
             <Button android:id="@+id/ride_participants_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ride_open_participants" />
             <Button android:id="@+id/ride_membership_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/full_app_membership" />
             <LinearLayout android:id="@+id/organizer_controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone">
