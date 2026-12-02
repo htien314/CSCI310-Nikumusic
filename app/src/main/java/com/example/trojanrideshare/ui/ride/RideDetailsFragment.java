@@ -3,6 +3,8 @@ package com.example.trojanrideshare.ui.ride;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.View;
@@ -22,6 +24,7 @@ import com.example.trojanrideshare.model.CapacityStatus;
 import com.example.trojanrideshare.model.Participant;
 import com.example.trojanrideshare.model.Ride;
 import com.example.trojanrideshare.service.RideCalendarEvent;
+import com.example.trojanrideshare.service.RideFareLinks;
 import com.example.trojanrideshare.ui.common.LoadingErrorView;
 import com.example.trojanrideshare.ui.common.UiState;
 import com.example.trojanrideshare.util.Constants;
@@ -55,6 +58,8 @@ public class RideDetailsFragment extends Fragment {
     private View calendarActions;
     private Button calendarButton;
     private TextView calendarMessage;
+    private View fareActions;
+    private TextView fareMessage;
 
     // Refresh completion availability when the departure time passes.
     private final android.os.Handler completionHandler =
@@ -101,6 +106,10 @@ public class RideDetailsFragment extends Fragment {
         calendarButton = view.findViewById(R.id.ride_calendar_button);
         calendarMessage = view.findViewById(R.id.ride_calendar_message);
         calendarButton.setOnClickListener(v -> addToCalendar());
+        fareActions = view.findViewById(R.id.ride_fare_actions);
+        fareMessage = view.findViewById(R.id.ride_fare_message);
+        view.findViewById(R.id.ride_uber_price_button).setOnClickListener(v -> openUber());
+        view.findViewById(R.id.ride_lyft_price_button).setOnClickListener(v -> openLyft());
 
         view.findViewById(R.id.ride_participants_button).setOnClickListener(v -> {
             Ride ride = viewModel.getRide().getValue();
@@ -223,6 +232,51 @@ public class RideDetailsFragment extends Fragment {
         delayButton.setText(delayed ? R.string.ride_details_change_delay : R.string.ride_details_mark_delayed);
         onTimeButton.setVisibility(delayed ? View.VISIBLE : View.GONE);
         updateCalendarActions(ride);
+        updateFareActions(ride);
+    }
+
+    private void updateFareActions(@Nullable Ride ride) {
+        if (fareActions == null) return;
+        fareActions.setVisibility(RideFareLinks.canCheck(ride) ? View.VISIBLE : View.GONE);
+    }
+
+    private void openUber() {
+        Ride ride = viewModel.getRide().getValue();
+        if (!RideFareLinks.canCheck(ride)) { updateFareActions(ride); return; }
+        fareMessage.setVisibility(View.GONE);
+        // Without the Uber app the link loses the trip in the browser, so send them to the store.
+        if (!openLink(RideFareLinks.uber(ride), RideFareLinks.UBER_PACKAGE)
+                && !openLink(RideFareLinks.UBER_STORE_LINK, null)) {
+            showFareError();
+        }
+    }
+
+    private void openLyft() {
+        Ride ride = viewModel.getRide().getValue();
+        if (!RideFareLinks.canCheck(ride)) { updateFareActions(ride); return; }
+        fareMessage.setVisibility(View.GONE);
+        // lyft:// only resolves when the app is installed; otherwise send them to the store.
+        if (!openLink(RideFareLinks.lyft(ride), null)
+                && !openLink(RideFareLinks.LYFT_STORE_LINK, null)) {
+            showFareError();
+        }
+    }
+
+    /** Opens the link, only in {@code packageName} when given; false if nothing can handle it. */
+    private boolean openLink(String link, @Nullable String packageName) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+            if (packageName != null) intent.setPackage(packageName);
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException error) {
+            return false;
+        }
+    }
+
+    private void showFareError() {
+        fareMessage.setText(R.string.ride_fare_unavailable);
+        fareMessage.setVisibility(View.VISIBLE);
     }
 
     private void updateCalendarActions(@Nullable Ride ride) {
@@ -364,6 +418,8 @@ public class RideDetailsFragment extends Fragment {
         calendarActions = null;
         calendarButton = null;
         calendarMessage = null;
+        fareActions = null;
+        fareMessage = null;
         super.onDestroyView();
     }
 }

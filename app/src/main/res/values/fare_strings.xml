@@ -1,0 +1,6 @@
+<resources>
+    <string name="ride_check_uber_price">Check Uber price</string>
+    <string name="ride_check_lyft_price">Check Lyft price</string>
+    <string name="ride_fare_hint">Opens the app with this trip filled in so you can compare live prices.</string>
+    <string name="ride_fare_unavailable">Couldn\'t open that app. Install it or try again.</string>
+</resources>
