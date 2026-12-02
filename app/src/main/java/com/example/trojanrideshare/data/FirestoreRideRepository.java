@@ -107,6 +107,19 @@ public class FirestoreRideRepository implements RideRepository {
         return registration::remove;
     }
 
+    @Override
+    public Subscription listenToParticipating(String userId, Callback<List<Ride>> callback) {
+        ListenerRegistration registration = rides.whereArrayContains("participantIds", userId)
+                .addSnapshotListener((snapshot, e) -> {
+                    if (e != null) {
+                        callback.onError(translate(e));
+                    } else if (snapshot != null) {
+                        callback.onSuccess(toRides(snapshot));
+                    }
+                });
+        return registration::remove;
+    }
+
     /** Enums are stored by name. A whereIn on one field needs no composite index. */
     private Query activeRides() {
         return rides.whereIn("activityStatus",

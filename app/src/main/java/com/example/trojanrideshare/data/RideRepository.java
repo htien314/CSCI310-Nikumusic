@@ -43,4 +43,12 @@ public interface RideRepository {
      * results stay current while other users join, leave, delay or cancel rides (owner: Nikhil).
      */
     Subscription listenToActive(Callback<List<Ride>> callback);
+
+    /**
+     * Reports every ride the user belongs to, in any status, and again whenever one changes. Used to
+     * alert riders when a ride is delayed or cancelled. The default reports nothing.
+     */
+    default Subscription listenToParticipating(String userId, Callback<List<Ride>> callback) {
+        return () -> { };
+    }
 }

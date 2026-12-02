@@ -38,5 +38,8 @@ public class TrojanRideshareApp extends Application {
 
             firestore.setFirestoreSettings(settings);
         }
+
+        // Alerts riders when a ride they joined is delayed or cancelled.
+        com.example.trojanrideshare.ui.notify.RideStatusNotifier.start(this);
     }
 }
