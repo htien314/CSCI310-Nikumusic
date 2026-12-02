@@ -1,6 +1,15 @@
 package com.example.trojanrideshare;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -11,6 +20,8 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
+import com.example.trojanrideshare.ui.notify.RideStatusNotifier;
+import com.example.trojanrideshare.util.Constants;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 /**
@@ -18,6 +29,12 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
  * res/navigation/nav_graph.xml; the bottom bar switches between the main tabs.
  */
 public class MainActivity extends AppCompatActivity {
+
+    @Nullable private NavController navController;
+
+    // Android 13+ needs the user's permission before ride-update notifications can pop up.
+    private final ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         NavController navController = navHostFragment.getNavController();
+        this.navController = navController;
         BottomNavigationView bottomNav = findViewById(R.id.bottom_nav);
         com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.app_toolbar);
         toolbar.setNavigationOnClickListener(v -> {
@@ -65,5 +83,48 @@ public class MainActivity extends AppCompatActivity {
                 navController.popBackStack(item.getItemId(), false);
             }
         });
+
+        askForNotificationPermission();
+        if (savedInstanceState == null) openRideFromNotification(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openRideFromNotification(intent);
+    }
+
+    /** Opens the ride details screen, for example from a ride-update notification. */
+    public void openRide(String rideId) {
+        if (navController == null || rideId == null) return;
+        Bundle args = new Bundle();
+        args.putString(Constants.ARG_RIDE_ID, rideId);
+        navController.navigate(R.id.action_global_rideDetails, args);
+    }
+
+    private void openRideFromNotification(@Nullable Intent intent) {
+        if (intent == null) return;
+        String rideId = intent.getStringExtra(RideStatusNotifier.EXTRA_RIDE_ID);
+        if (rideId == null) return;
+        intent.removeExtra(RideStatusNotifier.EXTRA_RIDE_ID);
+        openRide(rideId);
+    }
+
+    private void askForNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isRunningUiTests()) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) return;
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+    }
+
+    /** The system permission dialog would cover the screen that Espresso tests are driving. */
+    private static boolean isRunningUiTests() {
+        try {
+            Class.forName("androidx.test.espresso.Espresso");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 }

@@ -1,0 +1,4 @@
+<resources>
+    <string name="notify_channel_name">Ride updates</string>
+    <string name="notify_channel_description">Pop-up alerts when a ride you joined is delayed or cancelled.</string>
+</resources>
