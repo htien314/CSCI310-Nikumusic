@@ -23,7 +23,7 @@ For Project 2.5, we added ride-status notifications, an Add to Calendar button, 
 
 Users receive notifications when a ride is delayed or cancelled. Delay alerts show the updated departure time, and tapping an alert opens the related ride. The latest version also gives organizers a confirmation notification for their own changes.
 
-Delay and cancellation notifications were demonstrated, including alerts for participants and confirmation alerts for organizers. Enable notifications on the device to see the phone alerts. The app remembers previously observed ride statuses, but it does not provide server-side push notifications while its process is stopped.
+Delay and cancellation notifications were demonstrated, including alerts for participants and confirmation alerts for organizers. Enable notifications on the device to see the phone alerts. The app remembers previously observed ride statuses.
 
 ### Add to Calendar
 
@@ -33,7 +33,7 @@ Set up and sign into the calendar app before using this feature. The user review
 
 ### Uber and Lyft links
 
-Ride details now include buttons that take users to Uber or Lyft. When the external app is installed, the app attempts to open it with the ride’s pickup and destination. Otherwise, the button opens its Google Play download page, as shown in our emulator demo. TrojanRideShare does not retrieve or compare live fares, book transportation, or process payments.
+Ride details now include buttons that take users to Uber or Lyft. When the external app is installed, the app attempts to open it with the ride’s pickup and destination. Otherwise, the button opens its Google Play download page, as shown in our emulator demo. 
 
 ### Feature checks
 
