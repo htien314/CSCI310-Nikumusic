@@ -2,7 +2,7 @@
 
 **CSCI 310 Project 2.4 · Team 03 (Nikumusic)**
 
-Project 2.4 baseline: November 18, 2026. Project 2.5 main includes Add to Calendar and ride-status alerts (December 1, 2026).
+Project 2.4 baseline: November 18, 2026. Project 2.5 improvements and demo limitations are documented below (December 2, 2026).
 
 TrojanRideShare is an Android app that helps USC students share rides with other students going the same way. Students can:
 
@@ -15,21 +15,35 @@ TrojanRideShare is an Android app that helps USC students share rides with other
 
 The app only coordinates rides. It does not book Uber or Lyft trips or move any money.
 
-## Project 2.5 addition — Add to Calendar
+## Improvements Since Project 2.4
 
-Organizers and accepted participants can open an upcoming ride and tap **Add to Calendar**. The calendar app opens an editable event with the ride title, pickup location, destination in the description, and current departure time (including a delay). Review the event and tap Save in the calendar app. The end time is an editable one-hour default, not a travel-time estimate.
+For Project 2.5, we added ride-status notifications, an Add to Calendar button, and links to Uber and Lyft.
 
-Completed, cancelled and already-departed rides do not offer this action. The app does not write directly to the calendar or request calendar permissions. A saved event does not automatically update when the ride changes or is cancelled; check the ride in TrojanRideShare before travelling. If no app can handle the event, an inline message explains how to retry.
+### Ride-status notifications
 
-**Demo:** use a phone or emulator with a calendar app configured. Sign in as a ride organizer or accepted participant, open a future ride, tap Add to Calendar, and show the prefilled event before saving or cancelling. If Calendar requests an account or calendar setup, complete it before the demo.
+Users receive notifications when a ride is delayed or cancelled. Delay alerts show the updated departure time, and tapping an alert opens the related ride. The latest version also gives organizers a confirmation notification for their own changes.
 
-Unit checks:
+Delay and cancellation notifications worked in our emulator demo. The app remembers previously observed ride statuses, but it does not provide server-side push notifications while its process is stopped.
+
+### Add to Calendar
+
+Organizers and accepted participants can tap Add to Calendar for an upcoming ride. The app prepares the ride title, pickup location, destination, and current departure time, then opens a calendar app for the user to review and save.
+
+The button opened Google Calendar during our demo, but we could not complete event creation and syncing on the emulator. Saving an event through this feature remains unverified. Saved events also do not automatically update when a ride changes or is cancelled.
+
+### Uber and Lyft links
+
+Ride details now include buttons for checking Uber and Lyft. The links include pickup and destination information for the external apps. If an app is unavailable, the button opens its Google Play download page.
+
+### Feature checks
+
+Calendar unit checks:
 
 ```sh
 ./gradlew :app:testDebugUnitTest --tests '*RideCalendarEventTest'
 ```
 
-Local UI checks (after installing `functions` dependencies and starting an Android emulator):
+Calendar UI checks (after installing `functions` dependencies and starting an Android emulator):
 
 ```sh
 TROJAN_RIDE_SUITE=calendar npm --prefix functions run test:ride:device
@@ -37,13 +51,11 @@ TROJAN_RIDE_SUITE=calendar npm --prefix functions run test:ride:device
 
 See [calendar feature notes](docs/add-to-calendar.md) for scope and verification.
 
-## Project 2.5 addition — Ride-status alerts
+Notification unit checks:
 
-Accepted participants and the organizer receive a phone notification when the organizer delays, re-delays or cancels a ride. Tapping the alert opens the ride. Android 13+ requests notification permission; when permission is unavailable, an in-app message is shown while the app is open.
-
-The app monitors rides while its process is running and remembers the last observed status. Changes made while it is closed can be detected when it opens again. This is local notification delivery, not server-side push while the app is stopped. The organizer's alert confirms their own change ("You delayed this ride…", "You cancelled this ride…").
-
-Unit checks: `./gradlew :app:testDebugUnitTest --tests '*RideStatusAlertTest'`.
+```sh
+./gradlew :app:testDebugUnitTest --tests '*RideStatusAlertTest'
+```
 
 **Contents**
 
