@@ -39,9 +39,9 @@ See [calendar feature notes](docs/add-to-calendar.md) for scope and verification
 
 ## Project 2.5 addition — Ride-status alerts
 
-Accepted participants receive a phone notification when an organizer delays, re-delays or cancels their ride. Tapping the alert opens the ride. Android 13+ requests notification permission; when permission is unavailable, an in-app message is shown while the app is open.
+Accepted participants and the organizer receive a phone notification when the organizer delays, re-delays or cancels a ride. Tapping the alert opens the ride. Android 13+ requests notification permission; when permission is unavailable, an in-app message is shown while the app is open.
 
-The app monitors rides while its process is running and remembers the last observed status. Changes made while it is closed can be detected when it opens again. This is local notification delivery, not server-side push while the app is stopped. Organizers do not receive alerts for their own changes.
+The app monitors rides while its process is running and remembers the last observed status. Changes made while it is closed can be detected when it opens again. This is local notification delivery, not server-side push while the app is stopped. The organizer's alert confirms their own change ("You delayed this ride…", "You cancelled this ride…").
 
 Unit checks: `./gradlew :app:testDebugUnitTest --tests '*RideStatusAlertTest'`.
 
