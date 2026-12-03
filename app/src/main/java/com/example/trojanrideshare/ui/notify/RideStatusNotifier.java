@@ -35,7 +35,7 @@ import java.util.List;
 
 /**
  * Watches the signed-in student's rides while the app is running and shows a pop-up (heads-up)
- * notification when one of them is delayed or cancelled by its organizer.
+ * notification when one of them is delayed or cancelled, including on the organizer's own phone.
  *
  * The project runs on the Spark plan without Cloud Functions, so there is no server push: changes
  * that happen while the app isn't running are shown the next time the app starts, because the last

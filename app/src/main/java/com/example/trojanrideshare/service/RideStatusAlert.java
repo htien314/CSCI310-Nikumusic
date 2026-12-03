@@ -15,9 +15,10 @@ import java.util.Locale;
  * message. Pure logic: the caller remembers each ride's last seen state with {@link #stateOf} and
  * shows the alert.
  *
- * A rider is alerted only for a change seen after the ride was first seen, so opening the app on a
- * ride that was already delayed or cancelled when the rider joined does not alert. The organizer is
- * never alerted, because they made the change.
+ * Every accepted member is alerted, including the organizer who made the change; the organizer's
+ * message says "You" so it reads as a confirmation. A member is alerted only for a change seen after
+ * the ride was first seen, so opening the app on a ride that was already delayed or cancelled when
+ * the member joined does not alert.
  */
 public final class RideStatusAlert {
 
@@ -56,20 +57,24 @@ public final class RideStatusAlert {
      */
     public static RideStatusAlert detect(String previousState, Ride ride, String userId) {
         if (previousState == null || ride == null || ride.getId() == null
-                || !isRider(ride, userId) || ride.isOrganizer(userId)) {
+                || !isMember(ride, userId)) {
             return null;
         }
         String current = stateOf(ride);
         if (current.equals(previousState)) return null;
 
         ActivityStatus status = ride.getActivityStatus();
+        boolean organizer = ride.isOrganizer(userId);
         if (status == ActivityStatus.CANCELLED) {
-            return new RideStatusAlert(Kind.CANCELLED, ride,
-                    "The organizer cancelled this ride" + departingText(ride.getDepartureTime())
+            return new RideStatusAlert(Kind.CANCELLED, ride, organizer
+                    ? "You cancelled this ride" + departingText(ride.getDepartureTime())
+                            + "."
+                    : "The organizer cancelled this ride" + departingText(ride.getDepartureTime())
                             + ". Find another ride in the Search tab.");
         }
         if (status == ActivityStatus.DELAYED && ride.getDelayedDepartureTime() != null) {
-            String message = "New departure: " + format(ride.getDelayedDepartureTime());
+            String message = (organizer ? "You delayed this ride. New departure: " : "New departure: ")
+                    + format(ride.getDelayedDepartureTime());
             if (ride.getDepartureTime() != null) {
                 message += " (originally " + format(ride.getDepartureTime()) + ")";
             }
@@ -78,9 +83,10 @@ public final class RideStatusAlert {
         return null;
     }
 
-    /** Accepted riders other than the organizer. Pending requesters are not riders yet. */
-    private static boolean isRider(Ride ride, String userId) {
+    /** The organizer and accepted riders. Pending requesters are not members yet. */
+    private static boolean isMember(Ride ride, String userId) {
         if (userId == null || userId.trim().isEmpty()) return false;
+        if (ride.isOrganizer(userId)) return true;
         if (ride.getParticipantIds() != null && ride.getParticipantIds().contains(userId)) return true;
         if (ride.getParticipants() != null) {
             for (Participant participant : ride.getParticipants()) {

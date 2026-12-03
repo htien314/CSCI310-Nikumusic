@@ -56,11 +56,33 @@ public class RideStatusAlertTest {
         assertEquals(RideStatusAlert.Kind.CANCELLED, RideStatusAlert.detect(delayedState, delayed, "member").kind);
     }
 
-    @Test public void organizerIsNotAlertedAboutTheirOwnChange() {
+    @Test public void organizerIsAlsoAlertedAboutTheirOwnDelayAndCancellation() {
         Ride ride = ride();
+        String onTime = RideStatusAlert.stateOf(ride);
+        delay(ride, thirtyMinutesLater);
+        RideStatusAlert delayed = RideStatusAlert.detect(onTime, ride, "organizer");
+        assertNotNull(delayed);
+        assertEquals(RideStatusAlert.Kind.DELAYED, delayed.kind);
+        assertEquals("Ride delayed: USC to LAX", delayed.title);
+        assertEquals("You delayed this ride. New departure: Tue, Dec 1 at 10:30 AM"
+                + " (originally Tue, Dec 1 at 10:00 AM).", delayed.message);
+
+        String delayedState = RideStatusAlert.stateOf(ride);
+        ride.setActivityStatus(ActivityStatus.CANCELLED);
+        RideStatusAlert cancelled = RideStatusAlert.detect(delayedState, ride, "organizer");
+        assertNotNull(cancelled);
+        assertEquals("Ride cancelled: USC to LAX", cancelled.title);
+        assertEquals("You cancelled this ride (departing Tue, Dec 1 at 10:00 AM).", cancelled.message);
+    }
+
+    @Test public void organizerIsAlertedEvenIfMissingFromTheParticipantLists() {
+        Ride ride = ride();
+        ride.setParticipants(null);
+        ride.setParticipantIds(null);
         String before = RideStatusAlert.stateOf(ride);
         ride.setActivityStatus(ActivityStatus.CANCELLED);
-        assertNull(RideStatusAlert.detect(before, ride, "organizer"));
+        assertNotNull(RideStatusAlert.detect(before, ride, "organizer"));
+        assertNull(RideStatusAlert.detect(before, ride, "member"));
     }
 
     @Test public void nonMembersAndSignedOutUsersAreNotAlerted() {
