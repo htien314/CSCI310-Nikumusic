@@ -31,9 +31,12 @@ public final class RideStatusAlert {
     public final String rideId;
     public final String title;
     public final String message;
+    /** True when the alert confirms the organizer's own change. */
+    public final boolean forOrganizer;
 
-    private RideStatusAlert(Kind kind, Ride ride, String message) {
+    private RideStatusAlert(Kind kind, Ride ride, String message, boolean forOrganizer) {
         this.kind = kind;
+        this.forOrganizer = forOrganizer;
         this.rideId = ride.getId();
         String rideTitle = ride.getTitle() == null || ride.getTitle().trim().isEmpty()
                 ? "Your ride" : ride.getTitle().trim();
@@ -70,7 +73,7 @@ public final class RideStatusAlert {
                     ? "You cancelled this ride" + departingText(ride.getDepartureTime())
                             + "."
                     : "The organizer cancelled this ride" + departingText(ride.getDepartureTime())
-                            + ". Find another ride in the Search tab.");
+                            + ". Find another ride in the Search tab.", organizer);
         }
         if (status == ActivityStatus.DELAYED && ride.getDelayedDepartureTime() != null) {
             String message = (organizer ? "You delayed this ride. New departure: " : "New departure: ")
@@ -78,7 +81,7 @@ public final class RideStatusAlert {
             if (ride.getDepartureTime() != null) {
                 message += " (originally " + format(ride.getDepartureTime()) + ")";
             }
-            return new RideStatusAlert(Kind.DELAYED, ride, message + ".");
+            return new RideStatusAlert(Kind.DELAYED, ride, message + ".", organizer);
         }
         return null;
     }

@@ -126,8 +126,13 @@ public final class RideStatusNotifier {
         }
     }
 
-    /** Notifications are turned off: show the alert inside the app if it's open. */
+    /**
+     * Notifications are turned off: show the alert inside the app if it's open. Skipped for the
+     * organizer, who is already looking at the change they just made, so the bar doesn't cover
+     * the ride screen's buttons.
+     */
     private void showInApp(RideStatusAlert alert) {
+        if (alert.forOrganizer) return;
         Activity activity = resumedActivity;
         if (!(activity instanceof MainActivity)) return;
         Snackbar snackbar = Snackbar.make(activity.findViewById(R.id.main),

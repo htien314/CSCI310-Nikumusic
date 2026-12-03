@@ -23,6 +23,7 @@ public class RideStatusAlertTest {
         assertEquals(RideStatusAlert.Kind.DELAYED, alert.kind);
         assertEquals("ride-1", alert.rideId);
         assertEquals("Ride delayed: USC to LAX", alert.title);
+        assertFalse(alert.forOrganizer);
         assertEquals("New departure: Tue, Dec 1 at 10:30 AM (originally Tue, Dec 1 at 10:00 AM).", alert.message);
     }
 
@@ -73,6 +74,8 @@ public class RideStatusAlertTest {
         assertNotNull(cancelled);
         assertEquals("Ride cancelled: USC to LAX", cancelled.title);
         assertEquals("You cancelled this ride (departing Tue, Dec 1 at 10:00 AM).", cancelled.message);
+        assertTrue(delayed.forOrganizer);
+        assertTrue(cancelled.forOrganizer);
     }
 
     @Test public void organizerIsAlertedEvenIfMissingFromTheParticipantLists() {
