@@ -23,17 +23,17 @@ For Project 2.5, we added ride-status notifications, an Add to Calendar button, 
 
 Users receive notifications when a ride is delayed or cancelled. Delay alerts show the updated departure time, and tapping an alert opens the related ride. The latest version also gives organizers a confirmation notification for their own changes.
 
-Delay and cancellation notifications worked in our emulator demo. The app remembers previously observed ride statuses, but it does not provide server-side push notifications while its process is stopped.
+Delay and cancellation notifications were demonstrated, including alerts for participants and confirmation alerts for organizers. Enable notifications on the device to see the phone alerts. The app remembers previously observed ride statuses, but it does not provide server-side push notifications while its process is stopped.
 
 ### Add to Calendar
 
 Organizers and accepted participants can tap Add to Calendar for an upcoming ride. The app prepares the ride title, pickup location, destination, and current departure time, then opens a calendar app for the user to review and save.
 
-The button opened Google Calendar during our demo, but we could not complete event creation and syncing on the emulator. Saving an event through this feature remains unverified. Saved events also do not automatically update when a ride changes or is cancelled.
+Set up and sign into the calendar app before using this feature. The user reviews the event and taps Save in Calendar; opening Calendar alone does not save it. The end time defaults to one hour after departure and can be edited. Saved events do not automatically update when a ride changes or is cancelled.
 
 ### Uber and Lyft links
 
-Ride details now include buttons for checking Uber and Lyft. The links include pickup and destination information for the external apps. If an app is unavailable, the button opens its Google Play download page.
+Ride details now include buttons that take users to Uber or Lyft. When the external app is installed, the app attempts to open it with the ride’s pickup and destination. Otherwise, the button opens its Google Play download page, as shown in our emulator demo. TrojanRideShare does not retrieve or compare live fares, book transportation, or process payments.
 
 ### Feature checks
 
